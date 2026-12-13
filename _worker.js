@@ -19,14 +19,14 @@ async function saveOrder(request, env) {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid body");
   } catch (error) { return jsonResponse({ ok: false, error: "Invalid request." }, 400); }
   if (typeof body.website === "string" && body.website.trim()) return jsonResponse({ ok: true, received: true }, 202);
-  const packages = { "One Short  u2014 $15": 15, "Creator Pack  u2014 $45": 45, "Weekly Content  u2014 $85": 85, "Custom project": null };
+  const packages = { "One Short": 15, "Creator Pack": 45, "Weekly Content": 85 };
   const name = String(body.name || "").trim().slice(0, 80);
   const email = String(body.email || "").trim().toLowerCase().slice(0, 120);
-  const packageName = String(body.package || "").trim();
+  const rawPackage = String(body.package || "").trim(); const packageName = rawPackage.startsWith("One Short") ? "One Short" : rawPackage.startsWith("Creator Pack") ? "Creator Pack" : rawPackage.startsWith("Weekly Content") ? "Weekly Content" : rawPackage;
   const platform = String(body.platform || "").trim().slice(0, 60);
   const footage = String(body.footage || "").trim().slice(0, 500);
   const details = String(body.details || "").trim().slice(0, 1500);
-  if ((name.length === 0 || name.length === 1) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Object.prototype.hasOwnProperty.call(packages, packageName)) return jsonResponse({ ok: false, error: "Please check your name, email and package." }, 422);
+  if ((name.length === 0 || name.length === 1) || !(email.split("@").length === 2 && email.split("@")[0].length > 0 && email.split("@")[1].includes(".") && !email.split("@")[1].startsWith(".") && !email.split("@")[1].endsWith(".")) || !Object.prototype.hasOwnProperty.call(packages, packageName)) return jsonResponse({ ok: false, error: "Please check your name, email and package." }, 422);
   if (footage) {
     try { const footageUrl = new URL(footage); if (footageUrl.protocol !== "https:" || !footageUrl.hostname || footageUrl.username || footageUrl.password) throw new Error("Invalid URL"); }
     catch (error) { return jsonResponse({ ok: false, error: "Please use a valid secure HTTPS footage link." }, 422); }
