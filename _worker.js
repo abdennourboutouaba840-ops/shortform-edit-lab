@@ -109,7 +109,7 @@ export default {
 function login(){
   var t=document.getElementById('token').value;
   if(!t){document.getElementById('err').textContent='Token required';return;}
-  window.location.href='/admin/dashboard?token='+encodeURIComponent(t);
+  sessionStorage.setItem('sfl_admin_token',t);window.location.href='/admin/dashboard';
 }&lt;/script&gt;
 &lt;/body&gt;&lt;/html&gt;
       `;
@@ -121,6 +121,54 @@ function login(){
           "x-content-type-options": "nosniff"
         }
       });
+    }
+
+    if (path === "/admin/dashboard" && request.method === "GET") {
+      const dashboardHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shortform Edit Lab — Orders</title>
+      <style>body{font:15px system-ui;background:#f5f7fb;color:#172033;margin:0;padding:24px}.wrap{max-width:1100px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.panel{background:white;border:1px solid #e4e8ef;border-radius:14px;padding:18px;margin-top:18px;overflow:auto}button,select{padding:9px 12px;border:1px solid #ccd3df;border-radius:8px;background:white}button.primary{background:#172033;color:white}table{width:100%;border-collapse:collapse;min-width:750px}th,td{text-align:left;padding:12px;border-bottom:1px solid #edf0f4;vertical-align:top}small,.muted{color:#687386}.status{min-width:150px}.error{color:#b42318}</style></head><body><main class="wrap"><div class="top"><div><h1>Order dashboard</h1><div class="muted">Shortform Edit Lab · Latest 100 orders</div></div><div><button id="refresh" class="primary">Refresh</button> <button id="logout">Log out</button></div></div><div id="message" class="panel">Loading orders…</div><div class="panel"><table><thead><tr><th>Order</th><th>Customer</th><th>Package</th><th>Project</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></main>
+      <script>
+      const token=sessionStorage.getItem('sfl_admin_token');const msg=document.getElementById('message');const rows=document.getElementById('rows');
+      const states=['new','awaiting_payment','paid','in_progress','review','delivered','cancelled'];
+      async function api(method='GET',body){const r=await fetch('/api/admin/orders',{method,headers:{'Authorization':'Bearer '+(token||''),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(r.status===401?'Access denied. Sign in again.':'Request failed ('+r.status+').');return r.json();}
+      function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+      async function load(){try{if(!token)throw new Error('Admin session missing. Please sign in.');const data=await api();msg.textContent=data.length+' order(s) loaded.';rows.innerHTML=data.map(o=>'<tr><td><b>'+esc(o.id)+'</b><br><small>'+esc(o.created_at)+'</small></td><td>'+esc(o.customer_name)+'<br><a href="mailto:'+encodeURIComponent(o.customer_email)+'">'+esc(o.customer_email)+'</a></td><td>'+esc(o.package_name)+'<br>
+      const authErr = verifyAuth(env, request);
+      if (authErr) return authErr;
+      if (!env.DB) return jsonResponse({ error: "Order service is not configured." }, 503);
+      try {
+        const rows = await env.DB.prepare("SELECT id, created_at, customer_name, customer_email, package_name, amount_usd, platform, footage_url, project_details, status FROM orders ORDER BY created_at DESC LIMIT 100").all();
+        return jsonResponse(rows.results || []);
+      } catch (error) {
+        return jsonResponse({ error: "Query failed" }, 500);
+      }
+    }
+
+    if (path === "/api/admin/orders" && request.method === "PATCH") {
+      const authErr = verifyAuth(env, request);
+      if (authErr) return authErr;
+      if (!env.DB) return jsonResponse({ error: "Order service is not configured." }, 503);
+      let body;
+      try { body = await request.json(); } catch (e) { return jsonResponse({ error: "Invalid JSON" }, 400); }
+      if (!body || typeof body !== "object") return jsonResponse({ error: "Invalid body" }, 400);
+      const allowed = ["new", "awaiting_payment", "paid", "in_progress", "review", "delivered", "cancelled"];
+      if (typeof body.id !== "string" || !body.id) return jsonResponse({ error: "Missing order id" }, 400);
+      if (!allowed.includes(body.status)) return jsonResponse({ error: "Invalid status" }, 400);
+      try {
+        await env.DB.prepare("UPDATE orders SET status = ? WHERE id = ?").bind(body.status, body.id).run();
+        return jsonResponse({ ok: true, updated: true });
+      } catch (e) { return jsonResponse({ error: "Update failed" }, 500); }
+    }
+
+    if (path === "/admin" && request.method !== "GET") return jsonResponse({ error: "Method not allowed." }, 405);
+    if (path === "/api/admin/orders" && !["GET", "PATCH"].includes(request.method)) return jsonResponse({ error: "Method not allowed." }, 405);
+
+    return new Response("Not found", { status: 404 });
+  }
+};
++esc(o.amount_usd)+'</td><td>'+esc(o.platform)+'<br><a href="'+esc(o.footage_url||'#')+'" target="_blank" rel="noopener">'+(o.footage_url?'Footage link':'No footage link')+'</a><p>'+esc(o.project_details)+'</p></td><td><select class="status" data-id="'+esc(o.id)+'">'+states.map(s=>'<option '+(s===o.status?'selected':'')+' value="'+s+'">'+s.replace('_',' ')+'</option>').join('')+'</select></td></tr>').join('');rows.querySelectorAll('select').forEach(el=>el.addEventListener('change',async()=>{try{await api('PATCH',{id:el.dataset.id,status:el.value});msg.textContent='Order status updated.';}catch(e){msg.textContent=e.message;msg.className='panel error';}}));}catch(e){msg.textContent=e.message;msg.className='panel error';}}
+      document.getElementById('refresh').onclick=load;document.getElementById('logout').onclick=()=>{sessionStorage.removeItem('sfl_admin_token');location.href='/admin';};load();
+      </script></body></html>`;
+      return new Response(dashboardHtml, {headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
     }
 
     if (path === "/api/admin/orders" && request.method === "GET") {
